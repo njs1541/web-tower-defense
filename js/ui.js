@@ -151,7 +151,8 @@ function render() {
                     mode: 'field',
                     facing: activeUnitFacing,
                     isLeader: activeUnitIsLeader,
-                    isAttacking: activeUnitAttacking
+                    isAttacking: activeUnitAttacking,
+                    cellX: cell.x // 픽셀 히어로가 보드 가장자리에서 잘리지 않게 안쪽으로 미는 데 쓴다(v0.55.95)
                 });
             }
         }
@@ -724,6 +725,40 @@ function closeBattleReport() {
 }
 
 /**
+ * v0.55.95 전장 픽셀 히어로의 CSS 애니메이션을 지휘관마다 한 번 만든다.
+ * 프레임마다 시간이 달라 steps()를 못 쓰므로, 누적 시간 비율로 키프레임을 찍고 step-end로 각 칸을 유지한다.
+ * 대기: idle x idleLoops 다음 turn 한 번(반복). 공격: attack을 360ms(attackAnimUntil)에 맞춰 줄여 한 번.
+ */
+const PIXEL_HERO_ATTACK_MS = 360;
+function ensurePixelHeroStyle(charId, spec) {
+    const styleId = `pxh-style-${charId}`;
+    if (document.getElementById(styleId)) return;
+    const keyframes = (name, seq, totalMs) => {
+        const sum = seq.reduce((s, f) => s + f[1], 0);
+        let t = 0;
+        const stops = seq.map(([frame, ms]) => {
+            const stop = `${(t / sum * 100).toFixed(4)}% { background-position: ${-frame * spec.size}px 0; }`;
+            t += ms;
+            return stop;
+        });
+        stops.push(`100% { background-position: ${-seq[seq.length - 1][0] * spec.size}px 0; }`);
+        return { css: `@keyframes ${name} { ${stops.join(' ')} }`, ms: totalMs || sum };
+    };
+    const idleSeq = [];
+    for (let i = 0; i < (spec.idleLoops || 1); i++) idleSeq.push(...spec.idle);
+    if (spec.turn) idleSeq.push(...spec.turn);
+    const idle = keyframes(`pxh-${charId}-idle`, idleSeq);
+    const attack = keyframes(`pxh-${charId}-attack`, spec.attack, PIXEL_HERO_ATTACK_MS);
+    const style = document.createElement('style');
+    style.id = styleId;
+    style.textContent = `${idle.css}
+${attack.css}
+.px-${charId} { animation: pxh-${charId}-idle ${idle.ms}ms step-end infinite; }
+.modular-char-unit.is-attacking .px-${charId} { animation: pxh-${charId}-attack ${attack.ms}ms step-end 1 forwards; }`;
+    document.head.appendChild(style);
+}
+
+/**
  * ============================================================================
  * v0.40.0 100인+ 확장 대응 모듈러 캐릭터(Rig & Parts) 아바타 렌더러
  * - 인게임 전장(field) 및 로비 보좌관 쇼케이스(showcase) 공용
@@ -853,6 +888,26 @@ function buildModularCharacterHtml(charId, options = {}) {
     const titleText = mode === 'field'
         ? `${isLeader ? '👑 대장 ' : '⚡ '}${cBase.name} (클릭 시 이동 모드)`
         : `${cBase.name} 전투 아바타 (클릭 시 모션 시연)`;
+
+    // [v0.55.95 시험] 전장 픽셀 히어로: PIXEL_HERO_SPRITES에 있으면 48px 도트 시트로 그린다.
+    // 루트 클래스(modular-char-unit, facing-*, is-attacking)와 data-char-id는 기존과 같아서 DOM 보존·시선·공격 모션 코드가 그대로 동작한다.
+    const pixelSpec = PIXEL_HERO_SPRITES[charId];
+    if (pixelSpec && mode === 'field') {
+        ensurePixelHeroStyle(charId, pixelSpec);
+        // 스프라이트가 칸보다 넓어 맨 왼쪽·오른쪽 열에서는 보드(overflow: hidden)에 잘린다. 넘치는 만큼 안쪽으로 민다
+        const overhang = Math.ceil((pixelSpec.size - 30) / 2);
+        const edgeShift = options.cellX === 0 ? overhang : (options.cellX === boardSize - 1 ? -overhang : 0);
+        return `
+            <div class="modular-char-unit pixel-hero mode-${mode} grade-${grade} ${facing} ${isAttacking ? 'is-attacking' : ''}"
+                 data-char-id="${charId}"
+                 title="${titleText}"
+                 style="--mod-primary:${spec.primaryColor}; --mod-secondary:${spec.secondaryColor}; --mod-weapon:${spec.weaponColor}; --px-edge-shift:${edgeShift}px;">
+                <div class="mod-ground-aura"></div>
+                ${isLeader ? '<span class="mod-leader-crown">👑</span>' : ''}
+                <div class="px-sprite px-${charId}" style="background-image:url('${pixelSpec.sheet}'); width:${pixelSpec.size}px; height:${pixelSpec.size}px; background-size:${pixelSpec.size * pixelSpec.frames}px ${pixelSpec.size}px;"></div>
+            </div>
+        `;
+    }
 
     // [v0.40.1 New] AI 생성 2.5~3등신 SD 스프라이트 & 분리 파츠 하이브리드 렌더링 (인간족 U등급 루미나 등)
     if (spec.modularParts && (spec.modularParts.baseBody || spec.modularParts.frontCore) && !spec.sdIdleSprite) {

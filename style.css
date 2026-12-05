@@ -4095,6 +4095,33 @@ body.game-paused .pixel-fx {
   font-size: 16px;
 }
 
+/* v0.55.95 전장 픽셀 히어로 (시험, PIXEL_HERO_SPRITES). 48px 도트를 칸 밖으로 나오게 발 기준으로 세운다.
+   좌우 시선은 스프라이트만 반전하고, 발밑 등급 고리와 대장 왕관은 기존 요소를 그대로 쓴다. */
+.modular-char-unit.pixel-hero {
+  top: auto;
+  bottom: 2px;
+  width: 48px;
+  height: 48px;
+  transform: translateX(calc(-50% + var(--px-edge-shift, 0px)));
+  align-items: flex-end;
+}
+.modular-char-unit.pixel-hero .px-sprite {
+  position: relative;
+  flex: none;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+.modular-char-unit.pixel-hero.facing-left .px-sprite {
+  transform: scaleX(-1);
+}
+.modular-char-unit.pixel-hero .mod-ground-aura {
+  bottom: -1px;
+}
+.modular-char-unit.pixel-hero .mod-leader-crown {
+  top: -4px;
+  right: 2px;
+}
+
 /* 관절 애니메이션: 1) 상체 호흡 & 부유 */
 .modular-char-unit .mod-upper-body {
   transform-origin: 20px 30px;

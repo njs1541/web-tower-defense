@@ -1,4 +1,4 @@
-const GAME_VERSION = "v0.55.94";
+const GAME_VERSION = "v0.55.95";
 
 // 재화 수급 (기획문서 3.1). MP 충전/처치 수치는 아래 MP_CONFIG, 클리어 라운드는 STAGE_DATA[n].clearRound
 const RP_DROP_CHANCE = 0.04;          // [v0.53.0] 일반 몬스터 처치 시 RP +1 드롭 확률 (12% → 4%, 사용자 결정)
@@ -1486,6 +1486,24 @@ const RUNE_GACHA_CONFIG = {
  * - weaponType: 'sword' | 'bow' | 'gun' | 'staff' | 'cannon' | 'orb'
  * ============================================================================
  */
+
+/*
+ * v0.55.95 전장 픽셀 히어로 (시험). 여기에 있는 지휘관은 전장 유닛을 아래 시트로 그린다(로비 쇼케이스는 기존 방식).
+ * 원본은 scratch/pixel_lumina_native/(Aseprite로 48px부터 찍은 도트, 레이어 깊이로 움직임). 시트는 가로 한 줄, 칸 크기 size.
+ * 각 동작은 [시트 칸 번호, ms] 목록이다. 대기는 idle을 idleLoops번 돈 뒤 turn을 한 번 섞어 반복하고,
+ * 공격은 히어로 공격 모션 시간(tower.js attackAnimUntil, 360ms)에 맞춰 줄여 재생한다.
+ * 빼면 기존 렌더링으로 돌아간다.
+ */
+const PIXEL_HERO_SPRITES = {
+    char_lumina: {
+        sheet: 'assets/pixel/lumina_48.png', size: 48, frames: 23,
+        idle: [[0, 220], [1, 220], [2, 220], [3, 220]],
+        turn: [[13, 120], [14, 260], [15, 260], [16, 120], [17, 120], [18, 120], [19, 260], [20, 260], [21, 120], [22, 120]],
+        attack: [[4, 110], [5, 130], [6, 140], [7, 160]],
+        idleLoops: 3
+    }
+};
+
 const MODULAR_CHARACTER_SPECS = {
     // [C 등급]
     char_liana: {
